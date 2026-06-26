@@ -14,33 +14,27 @@ from urllib.parse import quote_plus
 
 import feedparser
 import pandas as pd
-import requests
 import yfinance as yf
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+
+try:
+    from curl_cffi import requests as curl_requests
+    CURL_AVAILABLE = True
+except ImportError:
+    CURL_AVAILABLE = False
+    import requests
 
 
-def get_session():
-    session = requests.Session()
-    retry = Retry(
-        total=3,
-        backoff_factor=1,
-        status_forcelist=[429, 500, 502, 503, 504]
-    )
-    adapter = HTTPAdapter(max_retries=retry)
-    session.mount('http://', adapter)
-    session.mount('https://', adapter)
-    session.headers.update({
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                      'AppleWebKit/537.36 (KHTML, like Gecko) '
-                      'Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;'
-                  'q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.5',
-        'Accept-Encoding': 'gzip, deflate, br',
-        'Connection': 'keep-alive',
-    })
-    return session
+def get_ticker(ticker_symbol):
+    try:
+        if CURL_AVAILABLE:
+            return yf.Ticker(
+                ticker_symbol,
+                session=curl_requests.Session(impersonate="chrome")
+            )
+        else:
+            return yf.Ticker(ticker_symbol)
+    except Exception:
+        return yf.Ticker(ticker_symbol)
 
 
 def normalise_ticker(raw: str) -> str:
@@ -138,11 +132,11 @@ def fetch_snapshot(ticker: str) -> Optional[Dict[str, Any]]:
     Returns None if ticker is invalid or info is empty.
     """
     try:
-        t = yf.Ticker(ticker, session=get_session())
+        t = get_ticker(ticker)
         info = t.info or {}
         if not info:
             time.sleep(2)
-            t = yf.Ticker(ticker, session=get_session())
+            t = get_ticker(ticker)
             info = t.info or {}
     except Exception:
         return None
@@ -235,7 +229,7 @@ def fetch_financials(ticker: str) -> Dict[str, Any]:
     }
 
     try:
-        t = yf.Ticker(ticker, session=get_session())
+        t = get_ticker(ticker)
         income = t.financials
         balance = t.balance_sheet
         cashflow = t.cashflow
