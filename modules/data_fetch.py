@@ -13,7 +13,15 @@ from urllib.parse import quote_plus
 
 import feedparser
 import pandas as pd
+import requests
 import yfinance as yf
+
+session = requests.Session()
+session.headers.update({
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                  'AppleWebKit/537.36 (KHTML, like Gecko) '
+                  'Chrome/120.0.0.0 Safari/537.36'
+})
 
 
 def normalise_ticker(raw: str) -> str:
@@ -111,7 +119,7 @@ def fetch_snapshot(ticker: str) -> Optional[Dict[str, Any]]:
     Returns None if ticker is invalid or info is empty.
     """
     try:
-        t = yf.Ticker(ticker)
+        t = yf.Ticker(ticker, session=session)
         info = t.info or {}
     except Exception:
         return None
@@ -204,7 +212,7 @@ def fetch_financials(ticker: str) -> Dict[str, Any]:
     }
 
     try:
-        t = yf.Ticker(ticker)
+        t = yf.Ticker(ticker, session=session)
         income = t.financials
         balance = t.balance_sheet
         cashflow = t.cashflow
